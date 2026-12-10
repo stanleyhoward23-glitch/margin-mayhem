@@ -551,21 +551,21 @@ const PERKS = [
   { id: 'midas', icon: '♛', name: 'Golden Touch', desc: 'Golden jackpot aliens appear 3x as often', rar: 2, max: 1 },
 ];
 const META = [
-  { id: 'hearts', name: 'Thicker Paper', desc: '+1 starting heart', costs: [60, 160] },
-  { id: 'fund', name: 'Pocket Money', desc: '+25 starting coins', costs: [40, 90, 160] },
-  { id: 'cards', name: 'Bigger Hand', desc: 'See 4 power-up cards, not 3', costs: [200] },
-  { id: 'reroll', name: 'Free Reroll', desc: 'One free card reroll per page', costs: [120] },
-  { id: 'pockets', name: 'Deep Pockets', desc: '+30 coin pickup range', costs: [50, 110] },
-  { id: 'glue', name: 'Steady Hand', desc: '+0.3s combo timer', costs: [60, 130] },
-  { id: 'headstart', name: 'Head Start', desc: 'Begin each run with a free power-up', costs: [150] },
-  { id: 'rewind', name: 'Ghost Payout', desc: 'Rewinds keep 25% of the coins you lost', costs: [100] },
+  { id: 'hearts', name: 'Thicker Paper', desc: '+1 starting heart', costs: [90, 240] },
+  { id: 'fund', name: 'Pocket Money', desc: '+25 starting coins', costs: [40, 120, 220] },
+  { id: 'cards', name: 'Bigger Hand', desc: 'See 4 power-up cards, not 3', costs: [300] },
+  { id: 'reroll', name: 'Free Reroll', desc: 'One free card reroll per page', costs: [180] },
+  { id: 'pockets', name: 'Deep Pockets', desc: '+30 coin pickup range', costs: [70, 160] },
+  { id: 'glue', name: 'Steady Hand', desc: '+0.3s combo timer', costs: [90, 190] },
+  { id: 'headstart', name: 'Head Start', desc: 'Begin each run with a free power-up', costs: [220] },
+  { id: 'rewind', name: 'Ghost Payout', desc: 'Rewinds keep 25% of the coins you lost', costs: [150] },
 ];
 const SKINS = [
   { id: 'blue', name: 'Classic Blue', cost: 0, ink: '#1b2a6b', pen: '#2d5bd8', hood: '#f6d35b', glow: 'rgba(80,220,255,.38)' },
-  { id: 'crimson', name: 'Crimson', cost: 60, ink: '#8a0f1f', pen: '#d8342c', hood: '#ffd0a0', glow: 'rgba(255,90,120,.38)' },
-  { id: 'toxic', name: 'Toxic', cost: 90, ink: '#1f6b12', pen: '#3fbf2a', hood: '#c9f27a', glow: 'rgba(150,255,60,.42)' },
-  { id: 'violet', name: 'Cosmic Violet', cost: 130, ink: '#4a1680', pen: '#8a3be0', hood: '#9be7ff', glow: 'rgba(200,120,255,.4)' },
-  { id: 'gold', name: 'Gold Leaf', cost: 250, ink: '#7a5200', pen: '#e8b400', hood: '#fff2b0', glow: 'rgba(255,220,60,.5)' },
+  { id: 'crimson', name: 'Crimson', cost: 90, ink: '#8a0f1f', pen: '#d8342c', hood: '#ffd0a0', glow: 'rgba(255,90,120,.38)' },
+  { id: 'toxic', name: 'Toxic', cost: 140, ink: '#1f6b12', pen: '#3fbf2a', hood: '#c9f27a', glow: 'rgba(150,255,60,.42)' },
+  { id: 'violet', name: 'Cosmic Violet', cost: 200, ink: '#4a1680', pen: '#8a3be0', hood: '#9be7ff', glow: 'rgba(200,120,255,.4)' },
+  { id: 'gold', name: 'Gold Leaf', cost: 400, ink: '#7a5200', pen: '#e8b400', hood: '#fff2b0', glow: 'rgba(255,220,60,.5)' },
 ];
 const Save = {
   data: { ink: 0, meta: {}, skins: { blue: true }, skin: 'blue', best: 0, runs: 0, totalInk: 0 },
@@ -667,12 +667,16 @@ const ETYPES = {
 const CALLOUTS = ['POW!', 'SPLAT!', 'ZORP!', 'BLORP!', 'INKED!', 'KA-POW!', 'GLORK!', 'ZAP!'];
 const KILL_COLORS = { swarm: '#2fb59a', slime: '#6cc43a', shooter: '#8a94a6', brute: '#c0307f' };
 
+// Difficulty curve. Speed eases in from 72% and levels off near 132%;
+// toughness starts at 60% and keeps climbing (gently quadratic for endless).
+const speedMul = w => 0.72 + 0.6 * (1 - Math.exp(-(w - 1) / 9));
+const hpMul = w => 0.6 + 0.11 * (w - 1) + 0.003 * (w - 1) * (w - 1);
 class Enemy {
   constructor(type, x, y, wave, rng) {
     const d = ETYPES[type];
     this.type = type; this.x = x; this.y = y; this.r = d.r;
-    this.speed = d.speed * (1 + Math.min(0.5, wave * 0.015));
-    this.hp = this.maxHp = d.hp * (1 + 0.13 * (wave - 1)); this.coins = d.coins;
+    this.speed = d.speed * speedMul(wave);
+    this.hp = this.maxHp = d.hp * hpMul(wave); this.coins = d.coins;
     this.seed = rng() * 1000; this.t = rng() * 10; this.cd = 1.5 + rng() * 1.5; this.dir = rng() < 0.5 ? 1 : -1;
     this.trailCd = 0; this.dead = false; this.kx = 0; this.ky = 0; this.flash = 0; this.entering = true; this.fa = 0; this.beamAcc = 0;
   }
@@ -689,7 +693,8 @@ class EnemyManager {
       if (w >= 2 && r < 0.18) t = 'slime'; else if (w >= 3 && r < 0.36) t = 'shooter'; else if (w >= 4 && r < 0.46) t = 'brute';
       this.queue.push(t);
     }
-    this.interval = boss ? 3 : Math.max(0.3, 1.05 - w * 0.035); this.spawnT = 1.2;
+    this.interval = boss ? 3 : Math.max(0.3, 1.25 - w * 0.045); this.spawnT = 1.2;
+    this.total = boss ? 0 : n; this.kills = 0;
   }
   done() { return this.queue.length === 0 && this.list.length === 0 && this.pending.length === 0; }
   spawn(type, x, y) {
@@ -741,7 +746,7 @@ class EnemyManager {
             e.cd -= dt;
             if (e.cd <= 0) {
               e.cd = 2.2 + Math.random() * 0.8;
-              if (d < 600) { g.ebullets.push({ x: e.x + dx * 16, y: e.y + dy * 16, vx: dx * 190, vy: dy * 190, r: 8, life: 5, type: 'ink', seed: Math.random() * 99 }); g.audio.enemyShot(); }
+              if (d < 600) { g.ebullets.push({ x: e.x + dx * 16, y: e.y + dy * 16, vx: dx * 190 * speedMul(this.w), vy: dy * 190 * speedMul(this.w), r: 8, life: 5, type: 'ink', seed: Math.random() * 99 }); g.audio.enemyShot(); }
             }
           }
           break;
@@ -778,6 +783,7 @@ class EnemyManager {
     const g = this.g; e.dead = true; g.kills++; g.onKill(e);
     const n = Math.min(30, Math.round((e.coins + Math.floor(this.w / 4)) * g.mods.coin * (1 + (g.comboMult() - 1) * 0.5))) + (e.gold ? 15 : 0);
     if (e.gold) { g.fx.callout(e.x, e.y - 30, 'JACKPOT!', '#c08000'); g.audio.power(); g.fx.burst(e.x, e.y, 16, '#ffd84a', 260, 4, 0.7, 'spark'); }
+    this.kills = (this.kills || 0) + 1;
     if (g.mods.volatile && Math.random() < g.mods.volatile) g.queueBoom(e.x, e.y);
     for (let i = 0; i < n; i++) g.pickups.push({ kind: 'coin', x: e.x, y: e.y, vx: rand(-170, 170), vy: rand(-170, 170), life: 14, t: rand(0, 6) });
     const r = Math.random(), m = e.type === 'swarm' ? 0.4 : 1;
@@ -792,6 +798,7 @@ class EnemyManager {
     if (e.type === 'brute') { g.nb.scorch(e.x, e.y, 34); g.hitStop = Math.max(g.hitStop, 0.04); g.shake += 6; g.audio.boom(false); }
     else g.audio.hit();
   }
+  remaining() { return this.queue.length + this.pending.length + this.list.filter(e => !e.dead).length; }
   killAll() { for (const e of this.list) if (!e.dead) { e.hp = 0; this.kill(e, null); } this.queue = []; }
 }
 
@@ -1129,7 +1136,7 @@ class Game {
     this.recorder.begin(this.equipped, this.levels[this.equipped]);
     this.waveActive = true; this.clearT = 0;
     const title = this.wave % 5 === 0 ? 'BOSS PAGE!' : (this.mode === 'chapter' ? `Chapter ${this.chapter} · Page ${(this.wave - 1) % 5 + 1}` : `Wave ${this.wave}`);
-    this.banner = { t: 2.4, max: 2.4, text: title, sub: this.ghosts.length ? `${this.ghosts.length} ink ghost${this.ghosts.length > 1 ? 's' : ''} of past attempts fighting with you!` : (this.wave === 1 ? (this.headStart ? 'Head start power-up: ' + this.headStart.name : 'Left page → fire right · Right page → fire left') : '') };
+    this.banner = { t: 2.4, max: 2.4, text: title, sub: this.ghosts.length ? `${this.ghosts.length} ink ghost${this.ghosts.length > 1 ? 's' : ''} of past attempts fighting with you!` : (this.wave === 1 ? (this.headStart ? 'Head start power-up: ' + this.headStart.name : 'Left page → fire right · Right page → fire left') : `Threat level ${this.wave}: aliens ${Math.round(speedMul(this.wave) * 100)}% speed · ${Math.round(hpMul(this.wave) * 100)}% toughness`) };
   }
   rewind() {
     const lost = this.coins - JSON.parse(this.snap).coins;
@@ -1206,7 +1213,7 @@ class Game {
   endRun(won) {
     if (this.awarded) return;
     const pages = won ? this.wave : this.wave - 1;
-    const parts = [['Pages cleared', pages * 6], ['Aliens scribbled', Math.round(this.kills * 0.15)], ['Best combo ' + this.bestCombo, Math.round(this.bestCombo * 0.5)], ['Bosses beaten', this.bossKills * 25]];
+    const parts = [['Pages cleared', pages * 4], ['Aliens scribbled', Math.round(this.kills * 0.08)], ['Best combo ' + this.bestCombo, Math.round(this.bestCombo * 0.3)], ['Bosses beaten', this.bossKills * 15]];
     if (this.inkPaid) parts.push(['Already banked', -this.inkPaid]);
     const total = Math.max(0, parts.reduce((a, p) => a + p[1], 0));
     Save.data.ink += total; Save.data.totalInk = (Save.data.totalInk || 0) + total;
@@ -1487,6 +1494,30 @@ class Game {
     else if (this.state === 'win') this.drawWin(c);
     if (this.state === 'play') this.drawStick(c);
   }
+  drawWaveProgress(c) {
+    const em = this.em, left = em.remaining(), total = Math.max(em.total, em.kills + left);
+    const f = clamp(1 - left / total, 0, 1), x0 = W / 2 - 200, w = 400, y = 54, t = this.time;
+    const last = left <= 3 && left > 0;
+    em.shownF = em.shownF === undefined || em.shownF > f ? f : em.shownF + (f - em.shownF) * 0.18;
+    Ink.rect(x0, y, w, 16, 11, 'rgba(255,255,255,.75)', null);
+    c.save(); c.beginPath(); c.rect(x0, y, w * em.shownF, 16); c.clip();
+    c.fillStyle = last ? `rgba(255,${150 + Math.sin(t * 12) * 60 | 0},40,.8)` : 'rgba(80,190,90,.6)'; c.fillRect(x0, y, w, 16);
+    c.strokeStyle = last ? '#b35400' : '#2f7a2f'; c.lineWidth = 2; c.beginPath();
+    for (let x = x0 - 16; x < x0 + w; x += 7) { c.moveTo(x, y + 16); c.lineTo(x + 16, y); } c.stroke(); c.restore();
+    Ink.rect(x0, y, w, 16, 12, null, '#222', 2.2);
+    // page marker flag at the finish line
+    c.save(); c.strokeStyle = '#222'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0 + w + 6, y + 18); c.lineTo(x0 + w + 6, y - 6); c.stroke();
+    c.fillStyle = '#d8342c'; c.beginPath(); c.moveTo(x0 + w + 6, y - 6); c.lineTo(x0 + w + 22, y - 1); c.lineTo(x0 + w + 6, y + 4); c.fill(); c.restore();
+    const lbl = left === 0 ? 'Page clear!' : last ? `LAST ${left}!` : `${left} left`;
+    Ink.text(lbl, x0 - 10, y + 9, last ? 18 + Math.sin(t * 10) * 2 : 16, last ? '#c0392b' : '#2f5a2f', 'rgba(251,247,232,.85)', 'right', 0, 4);
+    if (this.mode === 'chapter') {
+      const pg = (this.wave - 1) % 5;
+      for (let i = 0; i < 5; i++) {
+        const px = x0 + 12 + i * 20, done = i < pg, cur = i === pg, boss = i === 4;
+        Ink.sketch(px, y + 30, boss ? 8 : 6, boss ? 8 : 6, i * 13 + 5, done ? '#2f7a2f' : cur ? '#ffe45c' : 'rgba(255,255,255,.8)', boss ? '#7a1010' : '#222', 1.8, 1, 9);
+      }
+    }
+  }
   drawStick(c) {
     const st = Input.stick; if (st.id === null) return;
     let dx = st.x - st.ox, dy = st.y - st.oy; const d = Math.hypot(dx, dy); if (d > STICK_R) { dx *= STICK_R / d; dy *= STICK_R / d; }
@@ -1591,7 +1622,7 @@ class Game {
     if (this.ghosts.length) { Ink.sketch(sx + 8, sy, 8, 9, 3, 'rgba(60,110,230,.4)', '#2f62d8', 1.5); Ink.text('× ' + this.ghosts.length, sx + 20, sy + 1, 15, '#2f62d8', null, 'left'); }
     Ink.text(`✎ ${WEAPONS[this.equipped].name}  Lv${this.levels[this.equipped]}`, 54, 676, 17, '#333', 'rgba(251,247,232,.8)', 'left', 0, 4);
     if (this.combo > 0 && this.state === 'play') {
-      const t = this.comboTier(), col = this.comboCol(t), k = clamp(this.comboT / this.mods.comboTime, 0, 1), x = 925, y = 14, w = 200;
+      const t = this.comboTier(), col = this.comboCol(t), k = clamp(this.comboT / this.mods.comboTime, 0, 1), x = Input.touch ? 880 : 925, y = 14, w = 200;
       c.save(); c.translate(x + w / 2, y + 22); c.rotate(-0.025 + Math.sin(this.time * 20) * 0.004 * t); c.translate(-(x + w / 2), -(y + 22));
       c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(x, y + 2, w, 40);
       c.fillStyle = t >= 3 ? 'rgba(255,120,200,.55)' : 'rgba(190,255,70,.65)'; c.fillRect(x, y + 6, w * k, 32);
@@ -1605,6 +1636,7 @@ class Game {
       Ink.sketch(x, y, 14, 14, i * 9, 'rgba(255,253,243,.92)', rc, 2, 1, 10); Ink.text(pk.icon, x, y + 1, 15, rc, null);
       if (this.perks[id] > 1) Ink.text(this.perks[id] + '', x + 11, y + 11, 12, '#222', '#fff', 'center', 0, 3);
     });
+    if (!this.boss && this.waveActive && this.em.total) this.drawWaveProgress(c);
     if (this.boss) {
       const b = this.boss, x0 = 400, w = 480, y = 66, f = Math.max(0, b.hp / b.maxHp);
       Ink.text(b.name, W / 2, y - 4, 18, '#7a1010', '#fbf7e8', 'center', 0, 4);
